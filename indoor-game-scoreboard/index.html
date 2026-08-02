@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indoor Game Scoreboard</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --panel: #ffffff;
+    --panel-alt: #f8fafc;
+    --border: #dfe4ee;
+    --text: #16202e;
+    --muted: #667085;
+    --accent: #3b6ef6;
+    --accent-soft: #e8efff;
+    --danger: #d64545;
+    --gold: #d9a406;
+    --silver: #8a94a6;
+    --bronze: #b0763a;
+    --shadow: 0 1px 2px rgba(16,24,40,.06), 0 8px 24px rgba(16,24,40,.06);
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10141c;
+      --panel: #171c26;
+      --panel-alt: #1d2330;
+      --border: #2a3140;
+      --text: #e7ecf3;
+      --muted: #98a2b3;
+      --accent: #6b93ff;
+      --accent-soft: #22304d;
+      --danger: #f07171;
+      --gold: #e3b341;
+      --silver: #a8b0bf;
+      --bronze: #c98a4b;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 18px 16px 64px;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; }
+
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; margin-bottom: 18px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
+  .sub { color: var(--muted); font-size: 13px; }
+  header .spacer { flex: 1; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .card > h2 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--muted);
+    margin: 0;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel-alt);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .card > h2 .spacer { flex: 1; }
+  .body { padding: 14px 16px; }
+
+  button {
+    font: inherit;
+    font-size: 14px;
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 12px;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button:active { transform: translateY(1px); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover { filter: brightness(1.07); }
+  button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+  button.ghost:hover { color: var(--text); background: var(--panel-alt); border-color: var(--border); }
+  button.sm { padding: 3px 8px; font-size: 13px; border-radius: 6px; }
+  button.danger { color: var(--danger); }
+  button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+  input[type="text"], input[type="number"] {
+    font: inherit;
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 9px;
+    width: 100%;
+    min-width: 0;
+  }
+  input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+  input[type="number"] { text-align: center; -moz-appearance: textfield; }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+  /* ---- round entry grid ---- */
+  .entry-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 10px;
+  }
+  .entry {
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px 10px;
+  }
+  .entry .name {
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 6px;
+  }
+  .entry .name small { color: var(--muted); font-weight: 400; }
+  .stepper { display: flex; gap: 6px; align-items: center; }
+  .stepper button { width: 30px; padding: 6px 0; text-align: center; flex: none; font-weight: 600; }
+  .entry input { text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+  .toolbar .spacer { flex: 1; }
+  .hint { color: var(--muted); font-size: 13px; }
+
+  /* ---- leaderboard ---- */
+  ol.board { list-style: none; margin: 0; padding: 0; }
+  ol.board li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  ol.board li:last-child { border-bottom: 0; }
+  .rank {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    background: var(--panel-alt);
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  li.r1 .rank { background: var(--gold); color: #1a1300; border-color: transparent; }
+  li.r2 .rank { background: var(--silver); color: #10141c; border-color: transparent; }
+  li.r3 .rank { background: var(--bronze); color: #1a1000; border-color: transparent; }
+  .pname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pname input { background: transparent; border-color: transparent; font-weight: 500; padding: 4px 6px; }
+  .pname input:hover { border-color: var(--border); }
+  .last-delta { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .last-delta.up { color: #1f9254; }
+  .last-delta.down { color: var(--danger); }
+  .total { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 56px; text-align: right; }
+
+  /* ---- history ---- */
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td {
+    padding: 6px 10px;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  thead th {
+    position: sticky; top: 0;
+    background: var(--panel-alt);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    z-index: 2;
+  }
+  th.sticky, td.sticky {
+    position: sticky; left: 0;
+    background: var(--panel);
+    text-align: left;
+    z-index: 1;
+    border-right: 1px solid var(--border);
+  }
+  thead th.sticky { background: var(--panel-alt); z-index: 3; }
+  tbody tr:hover td { background: var(--accent-soft); }
+  tbody tr:hover td.sticky { background: var(--accent-soft); }
+  tfoot td { font-weight: 700; background: var(--panel-alt); }
+  td.zero { color: var(--muted); }
+  td.neg { color: var(--danger); }
+  .rowact { display: flex; gap: 4px; }
+
+  .empty { color: var(--muted); padding: 6px 0; }
+  dialog {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--panel);
+    color: var(--text);
+    padding: 0;
+    max-width: 380px;
+    box-shadow: var(--shadow);
+  }
+  dialog::backdrop { background: rgba(10,14,22,.55); }
+  dialog .body { padding: 16px; }
+  dialog p { margin: 0 0 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>Indoor Game Scoreboard</h1>
+      <div class="sub" id="tagline">Round-by-round points</div>
+    </div>
+    <div class="spacer"></div>
+    <button id="btn-export">Export CSV</button>
+    <button id="btn-reset" class="danger">Reset</button>
+  </header>
+
+  <section class="card">
+    <h2>
+      <span id="round-title">Round 1</span>
+      <span class="spacer"></span>
+      <button class="sm ghost" id="btn-clear-entry">Clear</button>
+    </h2>
+    <div class="body">
+      <div class="entry-grid" id="entry-grid"></div>
+      <div class="toolbar">
+        <button class="primary" id="btn-save">Save round</button>
+        <button id="btn-undo">Undo last round</button>
+        <span class="spacer"></span>
+        <span class="hint" id="entry-hint"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>
+      Leaderboard
+      <span class="spacer"></span>
+      <button class="sm ghost" id="btn-add-player">+ Player</button>
+      <button class="sm ghost" id="btn-remove-player">− Player</button>
+    </h2>
+    <ol class="board" id="board"></ol>
+  </section>
+
+  <section class="card">
+    <h2>Round history</h2>
+    <div class="body">
+      <div class="scroll"><table id="history"></table></div>
+    </div>
+  </section>
+
+</div>
+
+<dialog id="confirm">
+  <div class="body">
+    <p id="confirm-text"></p>
+    <div class="toolbar" style="margin:0">
+      <span class="spacer"></span>
+      <button value="cancel" id="confirm-no">Cancel</button>
+      <button value="ok" class="primary danger" id="confirm-yes">Confirm</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  "use strict";
+
+  const STORAGE_KEY = "indoor-game-scoreboard/v1";
+  const DEFAULT_PLAYERS = 15;
+  const MIN_PLAYERS = 2;
+  const MAX_PLAYERS = 30;
+
+  /** @type {{players: string[], rounds: number[][], draft: (number|null)[]}} */
+  let state = load();
+
+  // ---------- state ----------
+
+  function blankState(n = DEFAULT_PLAYERS) {
+    return {
+      players: Array.from({ length: n }, (_, i) => `Player ${i + 1}`),
+      rounds: [],
+      draft: Array(n).fill(null),
+    };
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return blankState();
+      const d = JSON.parse(raw);
+      if (!Array.isArray(d.players) || !d.players.length) return blankState();
+      const n = d.players.length;
+      const fit = (row) => Array.from({ length: n }, (_, i) => num(row && row[i]));
+      return {
+        players: d.players.map((p, i) => String(p ?? `Player ${i + 1}`)),
+        rounds: Array.isArray(d.rounds) ? d.rounds.map(fit) : [],
+        draft: Array.from({ length: n }, (_, i) => {
+          const v = d.draft && d.draft[i];
+          return v === null || v === undefined || v === "" ? null : num(v);
+        }),
+      };
+    } catch {
+      return blankState();
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch { /* private mode / quota — app still works in-memory */ }
+  }
+
+  function num(v) {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  const totals = () =>
+    state.players.map((_, i) => state.rounds.reduce((sum, r) => sum + r[i], 0));
+
+  // ---------- render ----------
+
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, kids = []) => {
+    const n = Object.assign(document.createElement(tag), props);
+    for (const k of [].concat(kids)) n.append(k);
+    return n;
+  };
+
+  function render() {
+    renderEntry();
+    renderBoard();
+    renderHistory();
+    $("tagline").textContent =
+      `${state.players.length} players · ${state.rounds.length} round${state.rounds.length === 1 ? "" : "s"} played`;
+    $("round-title").textContent = `Round ${state.rounds.length + 1}`;
+    $("btn-undo").disabled = state.rounds.length === 0;
+    $("btn-add-player").disabled = state.players.length >= MAX_PLAYERS;
+    $("btn-remove-player").disabled = state.players.length <= MIN_PLAYERS;
+  }
+
+  function renderEntry() {
+    const grid = $("entry-grid");
+    grid.textContent = "";
+    state.players.forEach((name, i) => {
+      const input = el("input", {
+        type: "number",
+        step: "1",
+        inputMode: "numeric",
+        placeholder: "0",
+        value: state.draft[i] === null ? "" : String(state.draft[i]),
+        ariaLabel: `Points for ${name}`,
+      });
+      input.dataset.idx = String(i);
+      input.addEventListener("input", () => {
+        state.draft[i] = input.value.trim() === "" ? null : num(input.value);
+        updateEntryHint();
+        save();
+      });
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          const next = grid.querySelector(`input[data-idx="${i + 1}"]`);
+          next ? next.focus() : saveRound();
+        }
+      });
+
+      const bump = (d) => {
+        state.draft[i] = num(state.draft[i]) + d;
+        input.value = String(state.draft[i]);
+        updateEntryHint();
+        save();
+      };
+
+      grid.append(
+        el("div", { className: "entry" }, [
+          el("div", { className: "name", title: name }, [
+            name,
+            el("small", {}, ` · ${totals()[i]}`),
+          ]),
+          el("div", { className: "stepper" }, [
+            el("button", { type: "button", className: "sm", textContent: "−", title: "Minus 1",
+              onclick: () => bump(-1) }),
+            input,
+            el("button", { type: "button", className: "sm", textContent: "+", title: "Plus 1",
+              onclick: () => bump(1) }),
+          ]),
+        ])
+      );
+    });
+    updateEntryHint();
+  }
+
+  function updateEntryHint() {
+    const entered = state.draft.filter((v) => v !== null).length;
+    const sum = state.draft.reduce((a, v) => a + num(v), 0);
+    $("entry-hint").textContent =
+      `${entered}/${state.players.length} entered · round total ${sum}` +
+      (entered < state.players.length ? " · blanks count as 0" : "");
+  }
+
+  function renderBoard() {
+    const board = $("board");
+    board.textContent = "";
+    const t = totals();
+    const last = state.rounds[state.rounds.length - 1];
+
+    // Rank with ties sharing a position (1,2,2,4).
+    const order = state.players.map((_, i) => i).sort((a, b) => t[b] - t[a]);
+    let prev = null, prevRank = 0;
+    order.forEach((idx, pos) => {
+      const rank = t[idx] === prev ? prevRank : pos + 1;
+      prev = t[idx]; prevRank = rank;
+
+      const nameInput = el("input", { type: "text", value: state.players[idx],
+        ariaLabel: `Name of player ${idx + 1}` });
+      nameInput.addEventListener("change", () => {
+        state.players[idx] = nameInput.value.trim() || `Player ${idx + 1}`;
+        nameInput.value = state.players[idx];
+        save();
+        render();
+      });
+
+      const kids = [
+        el("div", { className: "rank", textContent: String(rank) }),
+        el("div", { className: "pname" }, nameInput),
+      ];
+      if (last) {
+        const d = last[idx];
+        kids.push(el("div", {
+          className: "last-delta " + (d > 0 ? "up" : d < 0 ? "down" : ""),
+          textContent: d > 0 ? `+${d}` : String(d),
+          title: "Last round",
+        }));
+      }
+      kids.push(el("div", { className: "total", textContent: String(t[idx]) }));
+
+      board.append(el("li", { className: rank <= 3 ? `r${rank}` : "" }, kids));
+    });
+  }
+
+  function renderHistory() {
+    const table = $("history");
+    table.textContent = "";
+
+    if (!state.rounds.length) {
+      table.append(el("tbody", {}, el("tr", {}, el("td", {
+        className: "empty", textContent: "No rounds saved yet — enter points above and hit “Save round”.",
+      }))));
+      return;
+    }
+
+    const head = el("tr", {}, el("th", { className: "sticky", textContent: "Round" }));
+    state.players.forEach((p) => head.append(el("th", { textContent: p, title: p })));
+    head.append(el("th", { textContent: "" }));
+    table.append(el("thead", {}, head));
+
+    const tbody = el("tbody");
+    state.rounds.forEach((row, r) => {
+      const tr = el("tr", {}, el("td", { className: "sticky", textContent: `Round ${r + 1}` }));
+      row.forEach((v, i) => {
+        const cell = el("td", { className: v === 0 ? "zero" : v < 0 ? "neg" : "", textContent: String(v) });
+        cell.title = `${state.players[i]} · round ${r + 1} — click to edit`;
+        cell.tabIndex = 0;
+        cell.style.cursor = "pointer";
+        const edit = () => editCell(r, i);
+        cell.onclick = edit;
+        cell.onkeydown = (e) => { if (e.key === "Enter") edit(); };
+        tr.append(cell);
+      });
+      tr.append(el("td", {}, el("div", { className: "rowact" }, [
+        el("button", { className: "sm ghost danger", textContent: "Delete",
+          title: `Delete round ${r + 1}`, onclick: () => { state.rounds.splice(r, 1); save(); render(); } }),
+      ])));
+      tbody.append(tr);
+    });
+    table.append(tbody);
+
+    const t = totals();
+    const foot = el("tr", {}, el("td", { className: "sticky", textContent: "Total" }));
+    t.forEach((v) => foot.append(el("td", { textContent: String(v) })));
+    foot.append(el("td", {}));
+    table.append(el("tfoot", {}, foot));
+  }
+
+  function editCell(r, i) {
+    const cur = state.rounds[r][i];
+    const v = prompt(`${state.players[i]} — round ${r + 1} points:`, String(cur));
+    if (v === null) return;
+    state.rounds[r][i] = num(v.trim());
+    save();
+    render();
+  }
+
+  // ---------- actions ----------
+
+  function saveRound() {
+    if (state.draft.every((v) => v === null)) {
+      $("entry-hint").textContent = "Enter at least one score before saving.";
+      return;
+    }
+    state.rounds.push(state.draft.map(num));
+    state.draft = Array(state.players.length).fill(null);
+    save();
+    render();
+    const first = document.querySelector('#entry-grid input[data-idx="0"]');
+    if (first) first.focus();
+  }
+
+  function confirmThen(text, fn) {
+    const dlg = $("confirm");
+    $("confirm-text").textContent = text;
+    const yes = () => { cleanup(); dlg.close(); fn(); };
+    const no = () => { cleanup(); dlg.close(); };
+    const cleanup = () => {
+      $("confirm-yes").removeEventListener("click", yes);
+      $("confirm-no").removeEventListener("click", no);
+    };
+    $("confirm-yes").addEventListener("click", yes);
+    $("confirm-no").addEventListener("click", no);
+    dlg.showModal();
+  }
+
+  function exportCsv() {
+    const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
+    const lines = [["Round", ...state.players].map(q).join(",")];
+    state.rounds.forEach((row, r) => lines.push([`Round ${r + 1}`, ...row].map(q).join(",")));
+    lines.push(["Total", ...totals()].map(q).join(","));
+
+    const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" }));
+    const a = el("a", { href: url, download: "scoreboard.csv" });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  $("btn-save").onclick = saveRound;
+
+  $("btn-clear-entry").onclick = () => {
+    state.draft = Array(state.players.length).fill(null);
+    save();
+    render();
+  };
+
+  $("btn-undo").onclick = () => {
+    if (!state.rounds.length) return;
+    confirmThen(`Delete round ${state.rounds.length} and put its scores back into the entry form?`, () => {
+      state.draft = state.rounds.pop();
+      save();
+      render();
+    });
+  };
+
+  $("btn-add-player").onclick = () => {
+    if (state.players.length >= MAX_PLAYERS) return;
+    state.players.push(`Player ${state.players.length + 1}`);
+    state.rounds.forEach((r) => r.push(0));
+    state.draft.push(null);
+    save();
+    render();
+  };
+
+  $("btn-remove-player").onclick = () => {
+    if (state.players.length <= MIN_PLAYERS) return;
+    const i = state.players.length - 1;
+    confirmThen(`Remove “${state.players[i]}” and their scores from every round?`, () => {
+      state.players.pop();
+      state.rounds.forEach((r) => r.pop());
+      state.draft.pop();
+      save();
+      render();
+    });
+  };
+
+  $("btn-reset").onclick = () => {
+    confirmThen("Clear all rounds and reset every name? This cannot be undone.", () => {
+      state = blankState(state.players.length);
+      save();
+      render();
+    });
+  };
+
+  $("btn-export").onclick = exportCsv;
+
+  render();
+})();
+</script>
+</body>
+</html>
